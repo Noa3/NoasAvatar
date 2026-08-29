@@ -1,0 +1,20 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+
+# Runtime state
+/data/
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+
+# Tooling
+.pytest_cache/
+.coverage
+.mypy_cache/
+.ruff_cache/
