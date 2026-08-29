@@ -77,6 +77,8 @@ class AvatarAgent:
                 content,
                 importance=importance,
                 metadata={"source": "explicit_user_request"},
+                provenance="explicit_user_request",
+                confidence=1.0,
             )
 
         private_memories = self.memory.search(

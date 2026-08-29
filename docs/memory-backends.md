@@ -46,3 +46,34 @@ Do not add a Hindsight HTTP client until its exact API version, request/response
 6. keep local SQLite available as a deterministic fallback only when the product explicitly permits fallback and labels it.
 
 A remote memory backend must not silently become a second unscoped data path.
+
+## Capability contract
+
+Every backend advertises a typed `BackendCapabilities` value before the runtime uses it:
+
+| Field | SQLite default | Meaning |
+|---|---|---|
+| `execution_mode` | `sync` | whether calls are synchronous or require an async worker |
+| `write_ack` | `durable` | `durable` means the backend has committed the write; `accepted` means only that it accepted work |
+| `read_consistency` | `immediate` | whether a successful write is immediately readable or only eventually visible |
+| `stores_raw_text` | `true` | whether the backend retains the original text verbatim |
+| `supports_delete` / `supports_export` | `true` / `true` | whether governance operations are implemented, not merely documented |
+| `retention_semantics` | `none` | `ttl` and `immutable` have explicit backend-specific meanings; SQLite expiry is a visibility filter until deletion is requested |
+| `failure_mode` | `raise` | indexing failures are isolated in the outbox; the audit write still reports success |
+| `cost_model` | `local_free` | local compute, per-request billing, or unknown cost must be explicit |
+
+Hindsight should report `execution_mode=async`, `write_ack=accepted`, `read_consistency=eventual`, and `stores_raw_text=false` unless the pinned API/version proves different behavior. `retain` can extract facts rather than preserving the original text, so it must never replace the SQLite audit source.
+
+## SQLite outbox contract
+
+SQLite writes the raw memory/turn and its index operation in one transaction. The `memory_outbox` row contains:
+
+- a unique `operation_id` used as the downstream idempotency key;
+- exact agent/tenant/user/session scope fields;
+- `retain` or `delete_scope` operation type;
+- retry attempt, next-attempt, status, and dead-letter state;
+- raw payload only until the scope is deleted or the operation is otherwise governed.
+
+`OutboxProcessor` claims operations atomically, runs them with a bounded timeout, retries safe type-labelled failures, and never stores exception text that could contain prompt data. Scope deletion removes local records, scrubs all retain payloads (including `succeeded` operations), cancels unstarted retains, and queues a delete operation. A delete operation waits behind an older in-flight retain for the same scope so the remote index cannot be repopulated after deletion.
+
+This is a queue/reconciliation foundation, not a production Hindsight adapter yet. The adapter still needs an exact API contract, authenticated local deployment boundary, operation-id idempotency, and an end-to-end test against a real local Hindsight instance.

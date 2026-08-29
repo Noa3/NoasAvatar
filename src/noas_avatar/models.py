@@ -128,6 +128,9 @@ class Memory:
     agent_id: str = ""
     tenant_id: str = ""
     user_id: str | None = None
+    provenance: str = "unknown"
+    confidence: float = 1.0
+    expires_at: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
