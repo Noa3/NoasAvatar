@@ -44,6 +44,42 @@ class Persona:
 
 
 @dataclass(frozen=True, slots=True)
+class AgentScope:
+    """Hard boundary shared by one agent deployment and one tenant."""
+
+    agent_id: str
+    tenant_id: str
+
+    def __post_init__(self) -> None:
+        if not self.agent_id.strip() or not self.tenant_id.strip():
+            raise ValueError("agent_id and tenant_id must not be empty")
+
+
+@dataclass(frozen=True, slots=True)
+class MemoryScope(AgentScope):
+    """Hard boundary for private long-term memory."""
+
+    user_id: str
+
+    def __post_init__(self) -> None:
+        AgentScope.__post_init__(self)
+        if not self.user_id.strip():
+            raise ValueError("user_id must not be empty")
+
+
+@dataclass(frozen=True, slots=True)
+class ConversationScope(MemoryScope):
+    """Hard boundary for a single user's conversation session."""
+
+    session_id: str
+
+    def __post_init__(self) -> None:
+        MemoryScope.__post_init__(self)
+        if not self.session_id.strip():
+            raise ValueError("session_id must not be empty")
+
+
+@dataclass(frozen=True, slots=True)
 class ChatMessage:
     role: MessageRole
     content: str
@@ -59,21 +95,26 @@ class ChatMessage:
 @dataclass(frozen=True, slots=True)
 class AgentInput:
     content: str
-    session_id: str = "default"
+    scope: ConversationScope
     source: str = "text"
-    user_id: str = "default"
 
     def __post_init__(self) -> None:
+        if not isinstance(self.scope, ConversationScope):
+            raise TypeError("AgentInput requires an explicit ConversationScope")
         if not self.content.strip():
             raise ValueError("input content must not be empty")
         if len(self.content) > 16_000:
             raise ValueError("input content exceeds the 16,000 character limit")
-        if not self.session_id.strip():
-            raise ValueError("session_id must not be empty")
         if not self.source.strip():
             raise ValueError("source must not be empty")
-        if not self.user_id.strip():
-            raise ValueError("user_id must not be empty")
+
+    @property
+    def session_id(self) -> str:
+        return self.scope.session_id
+
+    @property
+    def user_id(self) -> str:
+        return self.scope.user_id
 
 
 @dataclass(frozen=True, slots=True)
@@ -84,11 +125,22 @@ class Memory:
     importance: float
     created_at: str
     metadata: Mapping[str, str] = field(default_factory=dict)
+    agent_id: str = ""
+    tenant_id: str = ""
+    user_id: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
 class AgentReply:
     content: str
-    session_id: str
+    scope: ConversationScope
     source: str
     memories_used: tuple[int, ...] = ()
+
+    @property
+    def session_id(self) -> str:
+        return self.scope.session_id
+
+    @property
+    def user_id(self) -> str:
+        return self.scope.user_id

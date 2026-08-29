@@ -5,10 +5,10 @@ Noa's Avatar is a provider-agnostic foundation for a persistent LLM software ava
 ## Current foundation
 
 - `Persona`: stable identity, traits, values, and behavioral boundaries.
-- `MemoryStore`: durable SQLite conversation history and explicit long-term memories.
-- `AvatarAgent`: assembles persona + relevant memory + recent session context, calls one provider, and persists the result.
+- `MemoryStore`: durable SQLite conversation history and explicit long-term memories with mandatory agent/tenant/user/session scopes.
+- `AvatarAgent`: assembles persona + authorized relevant memory + recent session context, calls one provider, and persists the result.
 - `LLMProvider`: small adapter contract with an offline provider and an OpenAI-compatible HTTP implementation.
-- Input `source` and `session_id`: extension points for future voice, hardware, chat, and platform adapters.
+- Input `source` plus explicit `AgentScope`/`ConversationScope`: extension points for future voice, hardware, chat, and platform adapters without dropping isolation metadata.
 
 This is intentionally **not** a claim that autonomous behavior, voice, webcam perception, avatar rendering, or platform automation is complete. Those capabilities need explicit adapters, permission boundaries, and independent validation.
 

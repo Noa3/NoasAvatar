@@ -5,7 +5,7 @@ import sys
 
 from .config import AgentConfig
 from .memory import MemoryStore
-from .models import AgentInput
+from .models import AgentInput, AgentScope, ConversationScope
 from .runtime import AvatarAgent
 
 
@@ -13,7 +13,9 @@ def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Run Noa's text avatar agent.")
     parser.add_argument("--message", help="Process one message and exit.")
     parser.add_argument("--session", default="default", help="Conversation session identifier.")
-    parser.add_argument("--user", default="default", help="Logical user identifier.")
+    parser.add_argument("--user", default="local-user", help="Logical user identifier.")
+    parser.add_argument("--agent-id", default="noas-avatar", help="Agent deployment identifier.")
+    parser.add_argument("--tenant-id", default="local", help="Tenant/workspace identifier.")
     parser.add_argument("--source", default="text", help="Input adapter name.")
     parser.add_argument("--memory", help="SQLite path; overrides NOAS_AVATAR_MEMORY.")
     parser.add_argument(
@@ -41,7 +43,12 @@ def _build_agent(args: argparse.Namespace) -> AvatarAgent:
 
         values["persona"] = Persona(name=args.name)
     config = _replace_config(config, values)
-    return AvatarAgent(config.persona, MemoryStore(config.memory_path), config.create_provider())
+    return AvatarAgent(
+        config.persona,
+        MemoryStore(config.memory_path),
+        config.create_provider(),
+        AgentScope(agent_id=args.agent_id, tenant_id=args.tenant_id),
+    )
 
 
 def _replace_config(config: AgentConfig, values: dict[str, object]) -> AgentConfig:
@@ -59,6 +66,19 @@ def _replace_config(config: AgentConfig, values: dict[str, object]) -> AgentConf
     return AgentConfig(**fields)
 
 
+def _request(args: argparse.Namespace, content: str) -> AgentInput:
+    return AgentInput(
+        content,
+        scope=ConversationScope(
+            agent_id=args.agent_id,
+            tenant_id=args.tenant_id,
+            user_id=args.user,
+            session_id=args.session,
+        ),
+        source=args.source,
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
@@ -69,23 +89,14 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         if args.message is not None:
-            print(
-                agent.respond(
-                    AgentInput(
-                        args.message,
-                        session_id=args.session,
-                        source=args.source,
-                        user_id=args.user,
-                    )
-                ).content
-            )
+            print(agent.respond(_request(args, args.message)).content)
             return 0
 
         print("Noa is ready. Type /quit to exit.")
         while True:
             try:
                 content = input("you> ")
-            except EOFError:
+            except (EOFError, KeyboardInterrupt):
                 print()
                 return 0
             if content.strip().lower() in {"/quit", "/exit"}:
@@ -93,14 +104,7 @@ def main(argv: list[str] | None = None) -> int:
             if not content.strip():
                 continue
             try:
-                reply = agent.respond(
-                    AgentInput(
-                        content,
-                        session_id=args.session,
-                        source=args.source,
-                        user_id=args.user,
-                    )
-                )
+                reply = agent.respond(_request(args, content))
             except Exception as exc:  # Keep the REPL alive for transient provider failures.
                 print(f"noa error: {exc}", file=sys.stderr)
                 continue

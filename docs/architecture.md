@@ -26,9 +26,11 @@ For each input, the runtime:
 1. Recognizes only explicit memory requests (`remember`, `Merke dir`, name, and preference forms).
 2. Retrieves relevant explicit memories using explainable keyword matching.
 3. Retrieves bounded recent turns for the same session.
-4. Builds a system prompt containing the persona and memory context.
+4. `AvatarAgent` builds a system prompt containing the persona, authorized agent/tenant knowledge, and private user memory.
 5. Calls exactly one `LLMProvider`.
 6. Persists the user turn before the provider call and the assistant turn only after a valid response.
+
+`MemoryStore` requires an explicit `MemoryScope` for private memory and a `ConversationScope` for turns. Both include the agent and tenant; private memory additionally includes the user, and turns additionally include the session. Agent/tenant persona knowledge is stored in a separate table and queried separately. A request cannot switch an `AvatarAgent` to another deployment scope.
 
 Provider failures therefore retain the user request for diagnosis but never create a fabricated assistant turn.
 
