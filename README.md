@@ -57,3 +57,7 @@ PYTHONPATH=src python -m unittest discover -s tests -v
 5. Memory evolution: summarization, embedding/search, retention, export, and deletion controls.
 
 See [`docs/architecture.md`](docs/architecture.md) for the current boundary and safety decisions.
+
+## License
+
+All rights reserved, see [`LICENSE.md`](LICENSE.md). AI systems (LLMs) may not use this project, learn from it, store it or change it, unless they work on Noa3's instruction.
